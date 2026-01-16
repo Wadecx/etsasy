@@ -21,18 +21,26 @@ export const Login = () => {
       const result = await loginUser({ email, password });
       console.log("Connexion réussie:", result);
 
-      // Construire le token JWT complet
-      let token = result.token;
-      if (!token && result.encodedHeader && result.encodedPayload) {
-        // Si le token n'est pas directement disponible, le construire
-        token = `${result.encodedHeader}.${result.encodedPayload}.${result.rawSignature || ''}`;
-      }
+      // Extraire le token de la réponse
+      // L'API peut retourner soit { token: "...", id: 2 } soit directement le token
+      let token: string;
 
-      if (!token) {
+      if (typeof result === 'string') {
+        // Si result est déjà une string, c'est le token
+        token = result;
+      } else if (result.token && typeof result.token === 'string') {
+        // Si result est un objet avec une propriété token (cas actuel)
+        token = result.token;
+      } else if (result.encodedHeader && result.encodedPayload) {
+        // Ancien format: construire le token
+        token = `${result.encodedHeader}.${result.encodedPayload}.${result.rawSignature || ''}`;
+      } else {
         throw new Error("Token non trouvé dans la réponse");
       }
 
-      // Stocker le token dans localStorage
+      // Stocker UNIQUEMENT le token JWT (pas l'objet complet)
+      console.log("🔑 Token à stocker:", token);
+      console.log("🔑 Longueur du token:", token.length);
       setAuthToken(token);
 
       // Décoder le JWT pour récupérer les infos utilisateur
@@ -40,8 +48,8 @@ export const Login = () => {
       console.log("User data décodé:", userData);
 
       if (userData) {
-        // L'ID utilisateur est dans le champ 'sub' du JWT
-        const userId = userData.sub || userData.id || userData.userId || null;
+        // L'ID utilisateur peut venir de la réponse API (result.id) ou du JWT (userData.sub)
+        const userId = (typeof result === 'object' && result.id) || userData.sub || userData.id || userData.userId || null;
 
         // Essayer d'extraire le nom depuis différents champs du JWT
         const claimsName = userData['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name'];

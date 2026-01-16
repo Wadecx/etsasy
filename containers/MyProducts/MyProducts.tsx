@@ -5,6 +5,7 @@ import Image from "next/image";
 import { getUserProducts, deleteProduct } from "@/lib/api";
 import { isAuthenticated, getUserData } from "@/lib/auth";
 import { Product } from "@/types/product";
+import { getCategoryColor } from "@/lib/categories";
 
 export const MyProducts = () => {
   const [products, setProducts] = useState<Product[]>([]);
@@ -138,17 +139,28 @@ export const MyProducts = () => {
                 key={product.id}
                 className="bg-white rounded-xl shadow-lg overflow-hidden hover:shadow-xl transition-shadow duration-300"
               >
-                <div className="h-48 bg-gradient-to-br from-[#ac6f33] to-[#ac7f01] flex items-center justify-center">
-                  <span className="text-white text-6xl font-bold">
-                    {product.nom.charAt(0).toUpperCase()}
-                  </span>
+                <div className="relative h-48 bg-gradient-to-br from-[#ac6f33] to-[#ac7f01] flex items-center justify-center">
+                  {product.imagePath ? (
+                    <Image
+                      src={`${process.env.NEXT_PUBLIC_API_URL}/${product.imagePath}`}
+                      alt={product.nom}
+                      fill
+                      className="object-cover"
+                    />
+                  ) : (
+                    <span className="text-white text-6xl font-bold">
+                      {product.nom.charAt(0).toUpperCase()}
+                    </span>
+                  )}
                 </div>
                 <div className="p-6">
                   <h3 className="text-2xl font-bold text-[#ac6f33] mb-2">{product.nom}</h3>
                   <p className="text-gray-600 mb-4 line-clamp-2">{product.description}</p>
                   <div className="flex items-center justify-between mb-4">
-                    <span className="text-3xl font-black text-[#ac6f33]">{product.prix} Ar</span>
-                    <span className="text-sm text-gray-500">Catégorie: {product.categorie}</span>
+                    <span className="text-3xl font-black text-[#ac6f33]">{product.prix} €</span>
+                    <div className={`bg-gradient-to-r ${getCategoryColor(product.categorie)} px-3 py-1 rounded-full shadow-md`}>
+                      <span className="text-xs font-bold text-white">{product.categorie}</span>
+                    </div>
                   </div>
                   <div className="flex gap-2">
                     <button

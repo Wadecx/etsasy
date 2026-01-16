@@ -4,12 +4,15 @@ import { useTransitionRouter } from "next-view-transitions";
 import Image from "next/image";
 import { createProduct } from "@/lib/api";
 import { isAuthenticated, getUserData } from "@/lib/auth";
+import { categoryOptions } from "@/lib/categories";
 
 export const CreateProduct = () => {
   const [nom, setNom] = useState("");
   const [description, setDescription] = useState("");
   const [prix, setPrix] = useState("");
   const [categorie, setCategorie] = useState("");
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -23,6 +26,33 @@ export const CreateProduct = () => {
 
   const userData = getUserData();
 
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // Vérifier le type de fichier
+    if (!file.type.startsWith('image/')) {
+      setError("Veuillez sélectionner une image valide");
+      return;
+    }
+
+    // Vérifier la taille (max 5MB)
+    if (file.size > 5 * 1024 * 1024) {
+      setError("L'image ne doit pas dépasser 5MB");
+      return;
+    }
+
+    // Stocker le fichier directement
+    setImageFile(file);
+
+    // Créer un aperçu pour l'affichage
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setImagePreview(reader.result as string);
+    };
+    reader.readAsDataURL(file);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
@@ -35,15 +65,14 @@ export const CreateProduct = () => {
     }
 
     const prixNum = parseFloat(prix);
-    const categorieNum = parseInt(categorie);
 
     if (isNaN(prixNum) || prixNum <= 0) {
       setError("Le prix doit être un nombre positif");
       return;
     }
 
-    if (isNaN(categorieNum) || categorieNum < 0) {
-      setError("La catégorie doit être un nombre valide");
+    if (!categorie) {
+      setError("Veuillez sélectionner une catégorie");
       return;
     }
 
@@ -54,7 +83,8 @@ export const CreateProduct = () => {
         nom,
         description,
         prix: prixNum,
-        categorie: categorieNum,
+        categorie: categorie, // categorie est maintenant un string
+        imageFile: imageFile, // Envoyer l'image en base64
       });
 
       setSuccess(true);
@@ -63,6 +93,8 @@ export const CreateProduct = () => {
       setDescription("");
       setPrix("");
       setCategorie("");
+      setImageFile(null);
+      setImagePreview(null);
 
       // Rediriger vers la page d'accueil après 2 secondes
       setTimeout(() => {
@@ -148,10 +180,36 @@ export const CreateProduct = () => {
               />
             </div>
 
+            <div>
+              <label htmlFor="image" className="block text-gray-700 font-semibold mb-2">
+                Image du produit (optionnel)
+              </label>
+              <input
+                type="file"
+                id="image"
+                accept="image/*"
+                onChange={handleImageChange}
+                className="w-full bg-[#F5F7FB] py-3 px-4 rounded-xl shadow-md text-gray-600 focus:outline-none focus:ring-2 focus:ring-[#ac6f33] file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-[#ac6f33] file:text-white hover:file:bg-[#ac7f01] file:cursor-pointer"
+              />
+              {imagePreview && (
+                <div className="mt-4">
+                  <p className="text-sm text-gray-600 mb-2">Aperçu:</p>
+                  <div className="relative w-full h-48 rounded-xl overflow-hidden">
+                    <Image
+                      src={imagePreview}
+                      alt="Aperçu"
+                      fill
+                      className="object-cover"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
                 <label htmlFor="prix" className="block text-gray-700 font-semibold mb-2">
-                  Prix (Ar) *
+                  Prix (€) *
                 </label>
                 <input
                   type="number"
@@ -170,16 +228,20 @@ export const CreateProduct = () => {
                 <label htmlFor="categorie" className="block text-gray-700 font-semibold mb-2">
                   Catégorie *
                 </label>
-                <input
-                  type="number"
+                <select
                   id="categorie"
                   value={categorie}
                   onChange={(e) => setCategorie(e.target.value)}
-                  placeholder="1"
                   required
-                  min="0"
-                  className="w-full bg-[#F5F7FB] py-3 px-4 rounded-xl shadow-md text-gray-600 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#ac6f33]"
-                />
+                  className="w-full bg-[#F5F7FB] py-3 px-4 rounded-xl shadow-md text-gray-600 focus:outline-none focus:ring-2 focus:ring-[#ac6f33]"
+                >
+                  <option value="">Sélectionnez une catégorie</option>
+                  {categoryOptions.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
 

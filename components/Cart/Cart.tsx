@@ -65,7 +65,7 @@ export const Cart = () => {
                       {item.product.description}
                     </p>
                     <p className="text-lg font-black text-[#ac6f33] mt-1">
-                      {(item.product.prix * item.quantity).toLocaleString()} Ar
+                      {(item.product.prix * item.quantity).toLocaleString()} €
                     </p>
                     <div className="flex items-center gap-2 mt-3">
                       <div className="flex items-center gap-2 bg-gray-100 rounded-lg p-1">
@@ -108,7 +108,7 @@ export const Cart = () => {
             </div>
             <div className="flex justify-between items-center text-2xl pb-4 border-b-2 border-gray-200">
               <span className="font-bold text-gray-800">Total:</span>
-              <span className="font-black text-[#ac6f33]">{cart.totalPrice.toLocaleString()} Ar</span>
+              <span className="font-black text-[#ac6f33]">{cart.totalPrice.toLocaleString()} €</span>
             </div>
             <button
               onClick={clearCart}

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { useTransitionRouter } from "next-view-transitions";
 import Image from "next/image";
 import { getProducts } from "@/lib/api";
@@ -7,12 +7,20 @@ import { isAuthenticated, getUserData } from "@/lib/auth";
 import { Product } from "@/types/product";
 import { useCart } from "@/contexts/CartContext";
 import { Cart } from "@/components/Cart/Cart";
+import { getCategoryColor } from "@/lib/categories";
+import { Filter } from "./Filter";
 
 export const Home = () => {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [showProfileMenu, setShowProfileMenu] = useState(false);
+
+  // États pour les filtres
+  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
+  const [minPrice, setMinPrice] = useState(0);
+  const [maxPrice, setMaxPrice] = useState(0);
+
   const router = useTransitionRouter();
   const { cart, addToCart, setIsCartOpen } = useCart();
 
@@ -39,6 +47,44 @@ export const Home = () => {
   }, [router]);
 
   const userData = getUserData();
+
+  // Filtrer les produits
+  const filteredProducts = useMemo(() => {
+    return products.filter((product) => {
+      // Filtre par catégorie
+      if (selectedCategories.length > 0 && !selectedCategories.includes(product.categorie)) {
+        return false;
+      }
+
+      // Filtre par prix minimum
+      if (minPrice > 0 && product.prix < minPrice) {
+        return false;
+      }
+
+      // Filtre par prix maximum
+      if (maxPrice > 0 && product.prix > maxPrice) {
+        return false;
+      }
+
+      return true;
+    });
+  }, [products, selectedCategories, minPrice, maxPrice]);
+
+  // Fonctions de gestion des filtres
+  const handleCategoryChange = (categories: string[]) => {
+    setSelectedCategories(categories);
+  };
+
+  const handlePriceChange = (min: number, max: number) => {
+    setMinPrice(min);
+    setMaxPrice(max);
+  };
+
+  const handleResetFilters = () => {
+    setSelectedCategories([]);
+    setMinPrice(0);
+    setMaxPrice(0);
+  };
 
   if (loading) {
     return (
@@ -116,7 +162,6 @@ export const Home = () => {
               )}
             </button>
 
-            {/* Profile Section */}
             <div className="relative">
               <button
                 onClick={() => setShowProfileMenu(!showProfileMenu)}
@@ -139,7 +184,6 @@ export const Home = () => {
                 </svg>
               </button>
 
-              {/* Profile Dropdown */}
               {showProfileMenu && (
                 <div className="absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-lg border border-gray-200 py-2 z-50">
                   <div className="px-4 py-3 border-b border-gray-200">
@@ -231,32 +275,81 @@ export const Home = () => {
           </p>
         </div>
 
-        {products.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-20">
-            <div className="w-32 h-32 bg-gradient-to-br from-[#ac6f33] to-[#d4a574] rounded-full flex items-center justify-center mb-6 shadow-2xl">
-              <svg className="w-16 h-16 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
-              </svg>
-            </div>
-            <h3 className="text-3xl font-bold text-gray-800 mb-2">Aucun produit disponible</h3>
-            <p className="text-gray-500 text-lg">Revenez bientôt pour découvrir nos nouveautés !</p>
+        {/* Layout avec filtre et produits */}
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
+          {/* Sidebar Filtres */}
+          <div className="lg:col-span-1">
+            <Filter
+              selectedCategories={selectedCategories}
+              onCategoryChange={handleCategoryChange}
+              minPrice={minPrice}
+              maxPrice={maxPrice}
+              onPriceChange={handlePriceChange}
+              onReset={handleResetFilters}
+            />
           </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 lg:gap-8">
-            {products.map((product) => (
+
+          {/* Produits */}
+          <div className="lg:col-span-3">
+            {/* Compteur de résultats */}
+            <div className="mb-6 flex items-center justify-between">
+              <p className="text-gray-600">
+                <span className="font-bold text-[#ac6f33]">{filteredProducts.length}</span>
+                {' '}produit{filteredProducts.length > 1 ? 's' : ''} trouvé{filteredProducts.length > 1 ? 's' : ''}
+              </p>
+              {(selectedCategories.length > 0 || minPrice > 0 || maxPrice > 0) && (
+                <button
+                  onClick={handleResetFilters}
+                  className="text-sm text-gray-500 hover:text-[#ac6f33] underline"
+                >
+                  Effacer les filtres
+                </button>
+              )}
+            </div>
+
+            {filteredProducts.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-20">
+                <div className="w-32 h-32 bg-gradient-to-br from-[#ac6f33] to-[#d4a574] rounded-full flex items-center justify-center mb-6 shadow-2xl">
+                  <svg className="w-16 h-16 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                  </svg>
+                </div>
+                <h3 className="text-3xl font-bold text-gray-800 mb-2">Aucun produit trouvé</h3>
+                <p className="text-gray-500 text-lg mb-4">Essayez d'ajuster vos filtres</p>
+                <button
+                  onClick={handleResetFilters}
+                  className="bg-[#ac6f33] text-white px-6 py-2 rounded-xl hover:bg-[#ac7f01] transition font-bold"
+                >
+                  Réinitialiser les filtres
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
+                {filteredProducts.map((product) => (
               <div
                 key={product.id}
                 className="group bg-white rounded-2xl shadow-md hover:shadow-2xl transition-all duration-300 overflow-hidden transform hover:-translate-y-2"
               >
-                {/* Image placeholder avec gradient */}
+                {/* Image du produit ou placeholder avec gradient */}
                 <div className="relative h-56 bg-gradient-to-br from-[#ac6f33] via-[#c88f50] to-[#d4a574] flex items-center justify-center overflow-hidden">
-                  <div className="absolute inset-0 bg-black opacity-0 group-hover:opacity-10 transition-opacity duration-300" />
-                  <span className="text-white text-7xl font-black opacity-90 group-hover:scale-110 transition-transform duration-300">
-                    {product.nom.charAt(0).toUpperCase()}
-                  </span>
+                  {product.imagePath ? (
+                    <Image
+                      src={`${process.env.NEXT_PUBLIC_API_URL}/${product.imagePath}`}
+                      alt={product.nom}
+                      fill
+                      className="object-cover"
+                    />
+                  ) : (
+                    <>
+                      <div className="absolute inset-0 bg-black opacity-0 group-hover:opacity-10 transition-opacity duration-300" />
+                      <span className="text-white text-7xl font-black opacity-90 group-hover:scale-110 transition-transform duration-300">
+                        {product.nom.charAt(0).toUpperCase()}
+                      </span>
+                    </>
+                  )}
                   {/* Badge catégorie */}
-                  <div className="absolute top-4 right-4 bg-white/90 backdrop-blur-sm px-3 py-1 rounded-full shadow-lg">
-                    <span className="text-xs font-bold text-[#ac6f33]">Cat. {product.categorie}</span>
+                  <div className={`absolute top-4 right-4 bg-gradient-to-r ${getCategoryColor(product.categorie)} px-4 py-2 rounded-full shadow-lg z-10`}>
+                    <span className="text-xs font-bold text-white">{product.categorie}</span>
                   </div>
                 </div>
 
@@ -274,7 +367,7 @@ export const Home = () => {
                     <span className="text-3xl font-black text-[#ac6f33]">
                       {product.prix.toLocaleString()}
                     </span>
-                    <span className="text-lg font-semibold text-gray-500">Ar</span>
+                    <span className="text-lg font-semibold text-gray-500">€</span>
                   </div>
 
                   {/* Bouton */}
@@ -295,6 +388,8 @@ export const Home = () => {
             ))}
           </div>
         )}
+          </div>
+        </div>
       </main>
     </div>
   );
